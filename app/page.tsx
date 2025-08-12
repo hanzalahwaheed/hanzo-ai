@@ -1,103 +1,306 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useChat } from "@ai-sdk/react";
+import { useState } from "react";
+import WeatherDisplay from "../components/WeatherDisplay";
+import TemperatureConverter from "../components/TemperatureConverter";
+import WeatherSkeleton from "../components/WeatherSkeleton";
+import TemperatureSkeleton from "../components/TemperatureSkeleton";
+import type {
+  MessagePart,
+  WeatherToolPart,
+  TemperatureConverterToolPart,
+} from "../types/toolTypes";
+
+export default function Chat() {
+  const [input, setInput] = useState("");
+  const { messages, sendMessage } = useChat();
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <div className="min-h-screen bg-white">
+      {/* Header */}
+      <header className="border-b border-gray-100 bg-white">
+        <div className="max-w-4xl mx-auto px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <div className="w-8 h-8 bg-black rounded-lg flex items-center justify-center">
+                <span className="text-white font-bold text-sm">HAI</span>
+              </div>
+              <span className="font-semibold text-gray-900">HanzoAI</span>
+            </div>
+            <nav className="hidden md:flex items-center space-x-8">
+              <a
+                href="#"
+                className="text-gray-600 hover:text-gray-900 text-sm font-medium"
+              >
+                Dashboard
+              </a>
+              <a
+                href="#"
+                className="text-gray-600 hover:text-gray-900 text-sm font-medium"
+              >
+                Features
+              </a>
+              <a
+                href="#"
+                className="text-gray-600 hover:text-gray-900 text-sm font-medium"
+              >
+                About
+              </a>
+            </nav>
+          </div>
+        </div>
+      </header>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      {/* Main Content */}
+      <main className="max-w-4xl mx-auto px-6 py-8">
+        <div className="flex flex-col space-y-6">
+          {/* Hero Section */}
+          {messages.length === 0 && (
+            <div className="text-center py-16">
+              <h1 className="text-4xl font-bold text-gray-900 mb-4">
+                HanzoAI
+                <br />
+              </h1>
+              <p className="text-lg text-gray-600 mb-8 max-w-2xl mx-auto">
+                Get weather information, convert temperatures, and more with our
+                AI-powered assistant.
+              </p>
+              <div className="flex justify-center space-x-4">
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-orange-100 text-orange-800">
+                  Weather Tools
+                </span>
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
+                  Temperature Conversion
+                </span>
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800">
+                  AI Chat
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Messages */}
+          <div className="space-y-6">
+            {messages.map((message) => (
+              <div
+                key={message.id}
+                className="bg-white rounded-lg border border-gray-200 shadow-sm"
+              >
+                <div className="p-6">
+                  <div className="flex items-start space-x-4">
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
+                        message.role === "user"
+                          ? "bg-blue-100 text-blue-700"
+                          : "bg-gray-100 text-gray-700"
+                      }`}
+                    >
+                      {message.role === "user" ? "U" : "AI"}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium text-gray-900 mb-2">
+                        {message.role === "user" ? "You" : "AI Assistant"}
+                      </div>
+                      <div className="space-y-3">
+                        {message.parts.map((part, i) => {
+                          switch (part.type) {
+                            case "text":
+                              return (
+                                <div
+                                  key={`${message.id}-${i}`}
+                                  className="text-gray-700 leading-relaxed"
+                                >
+                                  {part.text}
+                                </div>
+                              );
+                            case "tool-weather":
+                              const weatherPart = part as WeatherToolPart;
+                              switch (weatherPart.state) {
+                                case "output-available":
+                                  if (
+                                    weatherPart.output?.location &&
+                                    weatherPart.output?.temperature !==
+                                      undefined
+                                  ) {
+                                    return (
+                                      <WeatherDisplay
+                                        key={`${message.id}-${i}`}
+                                        location={weatherPart.output.location}
+                                        temperature={
+                                          weatherPart.output.temperature
+                                        }
+                                      />
+                                    );
+                                  }
+                                  return null;
+                                case "input-available":
+                                  return (
+                                    <div
+                                      key={`${message.id}-${i}`}
+                                      className="bg-blue-50 p-4 rounded-lg border border-blue-100"
+                                    >
+                                      <div className="flex items-center">
+                                        <div className="animate-pulse rounded-full h-3 w-3 bg-blue-500 mr-3"></div>
+                                        <span className="text-sm text-blue-700 font-medium">
+                                          Getting weather for{" "}
+                                          {weatherPart.input?.location ||
+                                            "location"}
+                                          ...
+                                        </span>
+                                      </div>
+                                    </div>
+                                  );
+                                case "executing":
+                                  return (
+                                    <WeatherSkeleton
+                                      key={`${message.id}-${i}`}
+                                      location={weatherPart.input?.location}
+                                    />
+                                  );
+                                case "error":
+                                  return (
+                                    <div
+                                      key={`${message.id}-${i}`}
+                                      className="bg-red-50 p-4 rounded-lg border border-red-100"
+                                    >
+                                      <span className="text-sm text-red-700 font-medium">
+                                        Error getting weather data
+                                      </span>
+                                    </div>
+                                  );
+                                default:
+                                  return (
+                                    <div
+                                      key={`${message.id}-${i}`}
+                                      className="bg-blue-50 p-4 rounded-lg border border-blue-100"
+                                    >
+                                      <div className="flex items-center">
+                                        <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-blue-600 mr-3"></div>
+                                        <span className="text-sm text-blue-700 font-medium">
+                                          Preparing weather request...
+                                        </span>
+                                      </div>
+                                    </div>
+                                  );
+                              }
+                              break;
+                            case "tool-convertFahrenheitToCelsius":
+                              const converterPart =
+                                part as TemperatureConverterToolPart;
+                              switch (converterPart.state) {
+                                case "output-available":
+                                  if (
+                                    converterPart.input?.temperature !==
+                                      undefined &&
+                                    converterPart.output?.celsius !== undefined
+                                  ) {
+                                    return (
+                                      <TemperatureConverter
+                                        key={`${message.id}-${i}`}
+                                        celsius={
+                                          converterPart.input.temperature
+                                        }
+                                        fahrenheit={
+                                          converterPart.output.celsius
+                                        }
+                                      />
+                                    );
+                                  }
+                                  return null;
+                                case "input-available":
+                                  return (
+                                    <div
+                                      key={`${message.id}-${i}`}
+                                      className="bg-orange-50 p-4 rounded-lg border border-orange-100"
+                                    >
+                                      <div className="flex items-center">
+                                        <div className="animate-pulse rounded-full h-3 w-3 bg-orange-500 mr-3"></div>
+                                        <span className="text-sm text-orange-700 font-medium">
+                                          Converting{" "}
+                                          {converterPart.input?.temperature !==
+                                          undefined
+                                            ? `${converterPart.input.temperature}°F`
+                                            : "temperature"}{" "}
+                                          to Celsius...
+                                        </span>
+                                      </div>
+                                    </div>
+                                  );
+                                case "executing":
+                                  return (
+                                    <TemperatureSkeleton
+                                      key={`${message.id}-${i}`}
+                                      temperature={
+                                        converterPart.input?.temperature
+                                      }
+                                    />
+                                  );
+                                case "error":
+                                  return (
+                                    <div
+                                      key={`${message.id}-${i}`}
+                                      className="bg-red-50 p-4 rounded-lg border border-red-100"
+                                    >
+                                      <span className="text-sm text-red-700 font-medium">
+                                        Error converting temperature
+                                      </span>
+                                    </div>
+                                  );
+                                default:
+                                  return (
+                                    <div
+                                      key={`${message.id}-${i}`}
+                                      className="bg-orange-50 p-4 rounded-lg border border-orange-100"
+                                    >
+                                      <div className="flex items-center">
+                                        <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-orange-600 mr-3"></div>
+                                        <span className="text-sm text-orange-700 font-medium">
+                                          Preparing temperature conversion...
+                                        </span>
+                                      </div>
+                                    </div>
+                                  );
+                              }
+                              break;
+                          }
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Input Form */}
+        <div className="sticky bottom-0 bg-white border-t border-gray-200 p-6">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendMessage({ text: input });
+              setInput("");
+            }}
+            className="max-w-4xl mx-auto"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+            <div className="flex space-x-4">
+              <input
+                className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none text-gray-900 placeholder-gray-500"
+                value={input}
+                placeholder="Ask about weather, convert temperatures, or chat with AI..."
+                onChange={(e) => setInput(e.currentTarget.value)}
+              />
+              <button
+                type="submit"
+                disabled={!input.trim()}
+                className="px-6 py-3 bg-orange-600 hover:bg-orange-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors"
+              >
+                Send
+              </button>
+            </div>
+          </form>
         </div>
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
     </div>
   );
 }
